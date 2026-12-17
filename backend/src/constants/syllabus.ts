@@ -1,0 +1,17 @@
+export const levelOneTopics = [
+  "Alphabets",
+  "Naming Words",
+  "Seasons, Months and Days",
+  "Pair Words",
+  "Proper Nouns and Common Nouns",
+  "Countable and Uncountable Nouns",
+  "Singular and Plural Nouns",
+  "Collective Nouns and Gender",
+  "Articles",
+  "Adjectives",
+  "Pronouns",
+  "Verbs and Tenses",
+  "Adverbs",
+  "Conjunctions",
+  "Punctuation",
+];

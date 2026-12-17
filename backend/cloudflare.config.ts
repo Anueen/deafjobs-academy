@@ -1,18 +1,17 @@
-import { defineConfig } from 'cf/config'
-import * as entrypoint from './src/index.ts' with { type: 'cf-worker' }
+import { bindings, defineConfig } from "cf/config";
+import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 export default defineConfig({
   worker: {
-    name: 'backend',
-    compatibilityDate: '2026-12-10',
+    name: "backend",
+    compatibilityDate: "2026-12-10",
     entrypoint,
     env: {
-      // Declare bindings here with `import { bindings, defineConfig } from 'cf/config'`.
-      // No options are needed for local development:
-      // MY_KV: bindings.kv(),
-      // MY_DB: bindings.d1(),
-      // MY_BUCKET: bindings.r2(),
-      // MY_VAR: bindings.text('my-variable'),
-    }
-  }
-})
+      FIREBASE_PROJECT_ID: bindings.text("deafjobs-academy"),
+      FRONTEND_URL: bindings.text("http://localhost:5174"),
+
+      FIREBASE_CLIENT_EMAIL: bindings.secret(),
+      FIREBASE_PRIVATE_KEY: bindings.secret(),
+    },
+  },
+});

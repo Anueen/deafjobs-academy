@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build files
+dist/
+
+# Cloudflare
+.cloudflare/
+.wrangler/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Backend secrets
+.dev.vars
+.dev.vars.*
+
+# Firebase credentials
+serviceAccountKey.json
+*-firebase-adminsdk-*.json
+
+# Logs
+*.log
+
+# System files
+.DS_Store
+Thumbs.db

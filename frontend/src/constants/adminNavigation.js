@@ -1,0 +1,35 @@
+import {
+  LayoutDashboard,
+  Users,
+  Layers,
+  Database,
+  ClipboardList,
+  Camera,
+  FileText,
+  GraduationCap,
+  Inbox,
+  CalendarDays,
+  ChartNoAxesColumn,
+  ShieldCheck,
+  Settings,
+} from "lucide-react";
+
+export const adminNavigation = [
+  { name: "Dashboard", path: "/admin/dashboard", icon: LayoutDashboard },
+  { name: "Students", path: "/admin/students", icon: Users },
+  { name: "Levels & Topics", path: "/admin/levels", icon: Layers },
+  {
+    name: "Batches",
+    path: "/admin/batches",
+    icon: CalendarDays,
+  },
+  { name: "Question Bank", path: "/admin/questions", icon: Database },
+  { name: "Assignments", path: "/admin/assignments", icon: ClipboardList },
+  { name: "Homework", path: "/admin/homework", icon: Camera },
+  { name: "Tests", path: "/admin/tests", icon: FileText },
+  { name: "Examinations", path: "/admin/exams", icon: GraduationCap },
+  { name: "Submissions", path: "/admin/submissions", icon: Inbox },
+  { name: "Results", path: "/admin/results", icon: ChartNoAxesColumn },
+  { name: "Security Logs", path: "/admin/security", icon: ShieldCheck },
+  { name: "Settings", path: "/admin/settings", icon: Settings },
+];
