@@ -2,13 +2,6 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-match /securityLogs/{logId} {
-  allow read, write: if false;
-}
-
-match /securitySummaries/{attemptId} {
-  allow read, write: if false;
-}
 
     // ==========================================
     // AUTHENTICATION & AUTHORIZATION
@@ -18,10 +11,16 @@ match /securitySummaries/{attemptId} {
       return request.auth != null;
     }
 
+    function currentUser() {
+      return get(
+        /databases/$(database)/documents/users/$(request.auth.uid)
+      ).data;
+    }
+
     function isTeacher() {
       return isAuthenticated()
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "teacher"
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
+        && currentUser().role == "teacher"
+        && currentUser().active == true;
     }
 
     // ==========================================
@@ -33,7 +32,6 @@ match /securitySummaries/{attemptId} {
         && (request.auth.uid == userId || isTeacher());
 
       allow list: if isTeacher();
-
       allow create, update, delete: if false;
     }
 
@@ -65,9 +63,6 @@ match /securitySummaries/{attemptId} {
       allow write: if false;
     }
 
-     match /questionImportFingerprints/{fingerprintId} {
-       allow read, write: if false;
-    }
     // ==========================================
     // QUESTION BANK
     // ==========================================
@@ -81,6 +76,10 @@ match /securitySummaries/{attemptId} {
       allow read, write: if false;
     }
 
+    match /questionImportFingerprints/{fingerprintId} {
+      allow read, write: if false;
+    }
+
     // ==========================================
     // ASSESSMENT MANAGEMENT
     // ==========================================
@@ -90,44 +89,49 @@ match /securitySummaries/{attemptId} {
       allow write: if false;
     }
 
-    // Published question snapshots
     match /assessmentQuestions/{documentId} {
       allow read, write: if false;
     }
 
-    // Private published answer snapshots
     match /assessmentAnswerKeys/{documentId} {
       allow read, write: if false;
     }
 
-    // Published assessment audience
     match /assessmentAudiences/{documentId} {
       allow read, write: if false;
     }
 
     // ==========================================
-    // STUDENT ATTEMPTS & SUBMISSIONS
+    // STUDENT ATTEMPTS & RESPONSES
     // ==========================================
 
     match /assessmentAttempts/{attemptId} {
       allow read, write: if false;
     }
 
+    match /assessmentAttemptCounters/{documentId} {
+      allow read, write: if false;
+    }
+
+    match /assessmentAttemptQuestions/{documentId} {
+      allow read, write: if false;
+    }
+
+    match /assessmentAttemptResponses/{documentId} {
+      allow read, write: if false;
+    }
+
+    // ==========================================
+    // SUBMISSIONS & GRADING
+    // ==========================================
+
     match /submissions/{submissionId} {
       allow read, write: if false;
     }
 
-    match /assessmentAttemptCounters/{documentId} {
-  allow read, write: if false;
-}
-
-match /assessmentAttemptQuestions/{documentId} {
-  allow read, write: if false;
-}
-
-match /assessmentAttemptResponses/{documentId} {
-  allow read, write: if false;
-}
+    match /submissionGrades/{gradeId} {
+      allow read, write: if false;
+    }
 
     // ==========================================
     // RESULTS
@@ -136,14 +140,16 @@ match /assessmentAttemptResponses/{documentId} {
     match /results/{resultId} {
       allow read, write: if false;
     }
-match /submissionGrades/{gradeId} {
-  allow read, write: if false;
-}
+
     // ==========================================
     // SECURITY & ANTI-CHEATING
     // ==========================================
 
     match /securityLogs/{logId} {
+      allow read, write: if false;
+    }
+
+    match /securitySummaries/{attemptId} {
       allow read, write: if false;
     }
 
