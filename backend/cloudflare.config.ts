@@ -10,8 +10,9 @@ export default defineConfig({
     env: {
       FIREBASE_PROJECT_ID: bindings.text("deafjobs-academy"),
 
-      FRONTEND_URL: bindings.text("https://deafjobs-academy.web.app"),
-
+      FRONTEND_URL: bindings.text(
+        "https://academy.deafjobs.in,https://deafjobs-academy.web.app,https://deafjobs-academy.firebaseapp.com",
+      ),
       FIREBASE_CLIENT_EMAIL: bindings.secret(),
       FIREBASE_PRIVATE_KEY: bindings.secret(),
 

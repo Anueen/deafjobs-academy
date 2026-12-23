@@ -24,9 +24,16 @@ const app = new Hono<Env>();
 app.use(
   "/api/*",
   cors({
-    origin: (origin, c) => (origin === c.env.FRONTEND_URL ? origin : undefined),
+    origin: (origin, c) => {
+      const allowedOrigins = c.env.FRONTEND_URL.split(",")
+        .map((url: string) => url.trim())
+        .filter(Boolean);
+
+      return allowedOrigins.includes(origin) ? origin : undefined;
+    },
     allowHeaders: ["Content-Type", "Authorization"],
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    maxAge: 86400,
   }),
 );
 
