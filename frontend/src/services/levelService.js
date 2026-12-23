@@ -41,8 +41,32 @@ export const disableTopic = async (id) => {
   return response.data;
 };
 export const importLevelOneTopics = async () => {
+  const response = await api.post("/admin/topics/seed/level-1");
+
+  return response.data;
+};
+
+/* PREVIEW TOPICS IMPORT */
+
+export const previewTopicsImport = async (topics) => {
+  const response = await api.post("/admin/topics/import/preview", {
+    topics,
+  });
+
+  return response.data;
+};
+
+/* EXECUTE TOPICS IMPORT */
+
+export const importTopics = async (topics) => {
   const response = await api.post(
-    "/admin/topics/seed/level-1"
+    "/admin/topics/import",
+    {
+      topics,
+    },
+    {
+      timeout: 60000,
+    },
   );
 
   return response.data;

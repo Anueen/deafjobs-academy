@@ -1,220 +1,207 @@
 import { useState } from "react";
+import { TextCursorInput, RotateCcw, CheckCircle2 } from "lucide-react";
 
-import { Link2, ArrowRight, RotateCcw, MousePointerClick } from "lucide-react";
+const FillBlankPreview = ({ question, response, onChange, disabled = false }) => {
+  const [activeBlank, setActiveBlank] = useState(0);
 
-const PAIR_STYLES = [
-  {
-    card: "border-blue-400 bg-blue-50 text-blue-800",
-    number: "bg-blue-600 text-white",
-  },
-  {
-    card: "border-purple-400 bg-purple-50 text-purple-800",
-    number: "bg-purple-600 text-white",
-  },
-  {
-    card: "border-orange-400 bg-orange-50 text-orange-800",
-    number: "bg-orange-600 text-white",
-  },
-  {
-    card: "border-teal-400 bg-teal-50 text-teal-800",
-    number: "bg-teal-600 text-white",
-  },
-  {
-    card: "border-pink-400 bg-pink-50 text-pink-800",
-    number: "bg-pink-600 text-white",
-  },
-];
+  const sequence = Array.isArray(question?.sequence) ? question.sequence : [];
 
-const MatchingPreview = ({ question, response, onChange, disabled }) => {
-  const [selectedLeft, setSelectedLeft] = useState(null);
+  const options = Array.isArray(question?.options) ? question.options : [];
 
-  const pairs = response || {};
+  const totalBlanks = sequence.filter((item) => item === null).length;
 
-  const selectRight = (rightId) => {
-    if (disabled || !selectedLeft) return;
+  const answers = Array.from({ length: totalBlanks }, (_, index) =>
+    Array.isArray(response) && typeof response[index] === "string" ? response[index] : "",
+  );
 
-    const updated = Object.fromEntries(
-      Object.entries(pairs).filter(
-        ([leftId, value]) => leftId !== selectedLeft && value !== rightId,
-      ),
-    );
+  const answeredCount = answers.filter((answer) => answer.trim() !== "").length;
 
-    updated[selectedLeft] = rightId;
+  const currentBlank = Math.min(activeBlank, Math.max(0, totalBlanks - 1));
+
+  const updateAnswer = (index, value) => {
+    if (disabled) return;
+
+    const updated = [...answers];
+
+    updated[index] = value;
+
+    onChange(updated);
+  };
+
+  const selectOption = (value) => {
+    if (disabled || totalBlanks === 0) return;
+
+    const updated = [...answers];
+
+    updated[currentBlank] = value;
 
     onChange(updated);
 
-    setSelectedLeft(null);
+    const nextBlank = updated.findIndex((answer, index) => index > currentBlank && !answer.trim());
+
+    if (nextBlank !== -1) {
+      setActiveBlank(nextBlank);
+    } else {
+      const firstEmpty = updated.findIndex((answer) => !answer.trim());
+
+      if (firstEmpty !== -1) {
+        setActiveBlank(firstEmpty);
+      }
+    }
   };
 
-  const clearMatches = () => {
+  const clearAnswers = () => {
     if (disabled) return;
 
-    onChange({});
-
-    setSelectedLeft(null);
+    onChange(Array(totalBlanks).fill(""));
+    setActiveBlank(0);
   };
 
-  const matchedCount = Object.keys(pairs).length;
+  if (totalBlanks === 0) {
+    return (
+      <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
+        This question is missing its blank fields. Please contact your teacher.
+      </p>
+    );
+  }
 
-  const totalPairs = question.leftOptions.length;
+  let blankIndex = 0;
 
   return (
     <div className="space-y-5">
-      {/* VISUAL INSTRUCTIONS */}
+      {/* INSTRUCTIONS */}
 
-      <div className="flex items-center justify-center gap-3 rounded-xl bg-indigo-50 p-4 text-sm font-semibold text-indigo-700">
-        {selectedLeft ? (
-          <ArrowRight size={22} className="shrink-0" />
-        ) : (
-          <MousePointerClick size={22} className="shrink-0" />
-        )}
+      {!disabled && (
+        <div className="flex items-center justify-center gap-3 rounded-xl bg-indigo-50 p-4 text-sm font-semibold text-indigo-700">
+          <TextCursorInput size={22} className="shrink-0" />
 
-        {selectedLeft
-          ? "Step 2: Choose its match on the right."
-          : "Step 1: Choose an item on the left."}
-      </div>
+          {options.length > 0
+            ? "Choose a blank, then select the correct word."
+            : "Type the correct word in each blank."}
+        </div>
+      )}
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-6">
-        {/* COLUMN A */}
+      {/* SENTENCE */}
 
-        <div className="min-w-0 space-y-3">
-          <h4 className="rounded-xl bg-slate-100 p-3 text-center text-sm font-bold text-slate-700">
-            Column A
-          </h4>
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-8">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-4 text-lg font-semibold leading-relaxed text-slate-800 sm:text-xl">
+          {sequence.map((item, index) => {
+            if (item !== null) {
+              return <span key={index}>{item}</span>;
+            }
 
-          {question.leftOptions.map((option, index) => {
-            const active = selectedLeft === option.id;
+            const answerIndex = blankIndex++;
 
-            const matched = Boolean(pairs[option.id]);
+            const active = currentBlank === answerIndex;
 
-            const style = PAIR_STYLES[index % PAIR_STYLES.length];
-
-            return (
+            return options.length > 0 ? (
               <button
-                key={option.id}
+                key={index}
                 type="button"
                 disabled={disabled}
                 aria-pressed={active}
-                aria-label={`${option.text}${matched ? `, matched pair ${index + 1}` : ", not matched"}`}
-                onClick={() => setSelectedLeft(option.id)}
-                className={`flex min-h-20 w-full
-                    items-center justify-between
-                    gap-2 rounded-xl border-2 p-3
-                    text-left font-bold
-                    disabled:cursor-not-allowed
-                    sm:p-4
-                    ${matched ? style.card : "border-slate-200 bg-white text-slate-800"}
-                    ${active ? "ring-2 ring-indigo-600 ring-offset-2" : ""}`}
+                aria-label={`Blank ${answerIndex + 1}: ${answers[answerIndex] || "Empty"}`}
+                onClick={() => setActiveBlank(answerIndex)}
+                className={`min-h-12 min-w-28 rounded-xl border-2 border-dashed px-4 py-2 text-center font-bold transition
+                  ${
+                    active && !disabled
+                      ? "border-indigo-600 bg-indigo-100 ring-2 ring-indigo-200"
+                      : answers[answerIndex]
+                        ? "border-indigo-300 bg-indigo-50 text-indigo-700"
+                        : "border-slate-300 bg-white text-slate-400"
+                  }`}
               >
-                <span className="min-w-0 break-words text-base sm:text-lg">{option.text}</span>
-
-                {matched && (
-                  <span
-                    className={`flex size-7 shrink-0
-                        items-center justify-center
-                        rounded-lg text-xs font-bold
-                        ${style.number}`}
-                  >
-                    {index + 1}
-                  </span>
-                )}
+                {answers[answerIndex] || `Blank ${answerIndex + 1}`}
               </button>
-            );
-          })}
-        </div>
-
-        {/* COLUMN B */}
-
-        <div className="min-w-0 space-y-3">
-          <h4 className="rounded-xl bg-slate-100 p-3 text-center text-sm font-bold text-slate-700">
-            Column B
-          </h4>
-
-          {question.rightOptions.map((option) => {
-            const matchedLeft = Object.keys(pairs).find((id) => pairs[id] === option.id);
-
-            const index = question.leftOptions.findIndex((item) => item.id === matchedLeft);
-
-            const matched = index >= 0;
-
-            const style = matched ? PAIR_STYLES[index % PAIR_STYLES.length] : null;
-
-            return (
-              <button
-                key={option.id}
-                type="button"
-                disabled={disabled || !selectedLeft}
-                aria-label={`${option.text}${matched ? `, matched pair ${index + 1}` : ", not matched"}`}
-                onClick={() => selectRight(option.id)}
-                className={`flex min-h-20 w-full
-                  items-center justify-between
-                  gap-2 rounded-xl border-2 p-3
-                  text-left font-bold sm:p-4
-                  ${matched ? style.card : "border-slate-200 bg-white text-slate-800"}
-                  ${selectedLeft && !disabled ? "hover:border-indigo-500" : "cursor-default"}`}
-              >
-                <span className="min-w-0 break-words text-base sm:text-lg">{option.text}</span>
-
-                {matched && (
-                  <span
-                    className={`flex size-7 shrink-0
-                      items-center justify-center
-                      rounded-lg text-xs font-bold
-                      ${style.number}`}
-                  >
-                    {index + 1}
-                  </span>
-                )}
-              </button>
+            ) : (
+              <input
+                key={index}
+                type="text"
+                disabled={disabled}
+                autoComplete="off"
+                aria-label={`Blank ${answerIndex + 1}`}
+                value={answers[answerIndex]}
+                placeholder={`Blank ${answerIndex + 1}`}
+                onFocus={() => setActiveBlank(answerIndex)}
+                onChange={(event) => updateAnswer(answerIndex, event.target.value)}
+                className="min-h-12 w-36 rounded-xl border-2 border-indigo-200 bg-white px-3 py-2 text-center font-bold text-indigo-700 outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 disabled:bg-indigo-50 sm:w-44"
+              />
             );
           })}
         </div>
       </div>
 
-      {/* MATCHING PROGRESS */}
+      {/* WORD OPTIONS */}
+
+      {options.length > 0 && !disabled && (
+        <div className="space-y-3">
+          <p className="text-center text-sm font-semibold text-slate-600">
+            Choose the correct word
+          </p>
+
+          <div className="flex flex-wrap justify-center gap-3">
+            {options.map((option, index) => (
+              <button
+                key={index}
+                type="button"
+                onClick={() => selectOption(option)}
+                className="min-h-12 rounded-xl border-2 border-indigo-200 bg-white px-5 py-3 text-base font-bold text-indigo-700 transition hover:border-indigo-600 hover:bg-indigo-50 active:scale-95"
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* PROGRESS */}
 
       <div className="rounded-xl bg-indigo-50 p-4">
         <div className="flex items-center justify-between gap-3 text-sm font-semibold text-indigo-700">
           <span className="flex items-center gap-2">
-            <Link2 size={19} />
-            Pairs Matched
+            <CheckCircle2 size={19} />
+            Blanks Filled
           </span>
 
           <span>
-            {matchedCount}/{totalPairs}
+            {answeredCount}/{totalBlanks}
           </span>
         </div>
 
         <div
           role="progressbar"
-          aria-label="Pairs matched"
+          aria-label="Blanks filled"
           aria-valuemin={0}
-          aria-valuemax={totalPairs || 1}
-          aria-valuenow={matchedCount}
+          aria-valuemax={totalBlanks}
+          aria-valuenow={answeredCount}
           className="mt-3 h-2 overflow-hidden rounded-full bg-indigo-100"
         >
           <div
-            className="h-full rounded-full bg-indigo-600"
+            className="h-full rounded-full bg-indigo-600 transition-all"
             style={{
-              width: `${totalPairs ? (matchedCount / totalPairs) * 100 : 0}%`,
+              width: `${(answeredCount / totalBlanks) * 100}%`,
             }}
           />
         </div>
       </div>
 
-      <div className="flex justify-center">
-        <button
-          type="button"
-          disabled={disabled || (matchedCount === 0 && !selectedLeft)}
-          onClick={clearMatches}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40"
-        >
-          <RotateCcw size={17} />
-          Clear Matches
-        </button>
-      </div>
+      {/* CLEAR ANSWERS */}
+
+      {!disabled && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            disabled={answeredCount === 0}
+            onClick={clearAnswers}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+          >
+            <RotateCcw size={17} />
+            Clear Answers
+          </button>
+        </div>
+      )}
     </div>
   );
 };
 
-export default MatchingPreview;
+export default FillBlankPreview;

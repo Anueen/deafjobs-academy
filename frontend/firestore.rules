@@ -1,0 +1,158 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+match /securityLogs/{logId} {
+  allow read, write: if false;
+}
+
+match /securitySummaries/{attemptId} {
+  allow read, write: if false;
+}
+
+    // ==========================================
+    // AUTHENTICATION & AUTHORIZATION
+    // ==========================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isTeacher() {
+      return isAuthenticated()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "teacher"
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
+    }
+
+    // ==========================================
+    // USER MANAGEMENT
+    // ==========================================
+
+    match /users/{userId} {
+      allow get: if isAuthenticated()
+        && (request.auth.uid == userId || isTeacher());
+
+      allow list: if isTeacher();
+
+      allow create, update, delete: if false;
+    }
+
+    // ==========================================
+    // LEVELS & TOPICS
+    // ==========================================
+
+    match /levels/{levelId} {
+      allow read: if isTeacher();
+      allow write: if false;
+    }
+
+    match /topics/{topicId} {
+      allow read: if isTeacher();
+      allow write: if false;
+    }
+
+    // ==========================================
+    // BATCHES & ENROLLMENTS
+    // ==========================================
+
+    match /batches/{batchId} {
+      allow read: if isTeacher();
+      allow write: if false;
+    }
+
+    match /enrollments/{enrollmentId} {
+      allow read: if isTeacher();
+      allow write: if false;
+    }
+
+     match /questionImportFingerprints/{fingerprintId} {
+       allow read, write: if false;
+    }
+    // ==========================================
+    // QUESTION BANK
+    // ==========================================
+
+    match /questions/{questionId} {
+      allow read: if isTeacher();
+      allow write: if false;
+    }
+
+    match /questionAnswers/{questionId} {
+      allow read, write: if false;
+    }
+
+    // ==========================================
+    // ASSESSMENT MANAGEMENT
+    // ==========================================
+
+    match /assessments/{assessmentId} {
+      allow read: if isTeacher();
+      allow write: if false;
+    }
+
+    // Published question snapshots
+    match /assessmentQuestions/{documentId} {
+      allow read, write: if false;
+    }
+
+    // Private published answer snapshots
+    match /assessmentAnswerKeys/{documentId} {
+      allow read, write: if false;
+    }
+
+    // Published assessment audience
+    match /assessmentAudiences/{documentId} {
+      allow read, write: if false;
+    }
+
+    // ==========================================
+    // STUDENT ATTEMPTS & SUBMISSIONS
+    // ==========================================
+
+    match /assessmentAttempts/{attemptId} {
+      allow read, write: if false;
+    }
+
+    match /submissions/{submissionId} {
+      allow read, write: if false;
+    }
+
+    match /assessmentAttemptCounters/{documentId} {
+  allow read, write: if false;
+}
+
+match /assessmentAttemptQuestions/{documentId} {
+  allow read, write: if false;
+}
+
+match /assessmentAttemptResponses/{documentId} {
+  allow read, write: if false;
+}
+
+    // ==========================================
+    // RESULTS
+    // ==========================================
+
+    match /results/{resultId} {
+      allow read, write: if false;
+    }
+match /submissionGrades/{gradeId} {
+  allow read, write: if false;
+}
+    // ==========================================
+    // SECURITY & ANTI-CHEATING
+    // ==========================================
+
+    match /securityLogs/{logId} {
+      allow read, write: if false;
+    }
+
+    // ==========================================
+    // DEFAULT DENY
+    // ==========================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

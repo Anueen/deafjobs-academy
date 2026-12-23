@@ -90,3 +90,64 @@ export const importQuestions = async (questions) => {
 
   return response.data;
 };
+
+/* EXPORT QUESTIONS WITH ANSWER KEYS */
+
+export const exportQuestions = async (questionIds, { signal, onProgress } = {}) => {
+  if (!Array.isArray(questionIds)) {
+    throw new Error("Invalid question selection");
+  }
+
+  const ids = [...new Set(questionIds)];
+
+  if (!ids.length) {
+    throw new Error("No questions selected");
+  }
+
+  const BATCH_SIZE = 100;
+  const exportedQuestions = [];
+
+  /* FETCH QUESTIONS IN BATCHES */
+
+  for (let index = 0; index < ids.length; index += BATCH_SIZE) {
+    const batch = ids.slice(index, index + BATCH_SIZE);
+
+    const response = await api.post(
+      "/admin/questions/export",
+
+      {
+        questionIds: batch,
+      },
+
+      {
+        signal,
+        timeout: 60000,
+      },
+    );
+
+    const data = response.data;
+
+    if (
+      data.success !== true ||
+      !Array.isArray(data.questions) ||
+      data.questions.length !== batch.length
+    ) {
+      throw new Error("Incomplete question export response");
+    }
+
+    exportedQuestions.push(...data.questions);
+
+    onProgress?.({
+      completed: exportedQuestions.length,
+      total: ids.length,
+
+      percentage: Math.round((exportedQuestions.length / ids.length) * 100),
+    });
+  }
+
+  return {
+    success: true,
+    total: exportedQuestions.length,
+    questions: exportedQuestions,
+  };
+};

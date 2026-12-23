@@ -1,31 +1,27 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   LoaderCircle,
   AlertCircle,
   RefreshCw,
   CalendarDays,
-  BookOpen,
-  Layers,
+  Camera,
   ArrowLeft,
 } from "lucide-react";
 
-import {
-  getHomeworkSubmissions,
-  submitPhotoHomework,
-} from "../../services/homeworkService";
+import { getHomeworkSubmissions, submitPhotoHomework } from "../../services/homeworkService";
 
 import HomeworkPhotoUpload from "./HomeworkPhotoUpload";
 import HomeworkSuccess from "./HomeworkSuccess";
 
-export default function HomeworkSubmission({
-  assessment,
-}) {
+export default function HomeworkSubmission({ assessment, onSubmitted }) {
   const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const [showUpload, setShowUpload] = useState(false);
+
+  const submittingRef = useRef(false);
 
   const assessmentId = assessment.id;
 
@@ -39,12 +35,9 @@ export default function HomeworkSubmission({
       setError("");
 
       try {
-        const result = await getHomeworkSubmissions(
-          assessmentId,
-          {
-            signal: controller.signal,
-          },
-        );
+        const result = await getHomeworkSubmissions(assessmentId, {
+          signal: controller.signal,
+        });
 
         if (!active) return;
 
@@ -55,10 +48,7 @@ export default function HomeworkSubmission({
           return;
         }
 
-        setError(
-          error.response?.data?.message ||
-            "Unable to load homework.",
-        );
+        setError(error.response?.data?.message || "Unable to load homework.");
       } finally {
         if (active) {
           setLoading(false);
@@ -74,93 +64,94 @@ export default function HomeworkSubmission({
     };
   }, [assessmentId, retry]);
 
-  const latestSubmission = submissions[0] || null;
+  /* SUBMISSION INFORMATION */
 
-  const attemptsUsed =
-    latestSubmission?.attemptNumber || 0;
+  const latestSubmission = submissions.reduce(
+    (latest, submission) =>
+      !latest || submission.attemptNumber > latest.attemptNumber ? submission : latest,
+    null,
+  );
 
-  const maxAttempts =
-    assessment.settings?.maxAttempts ?? 1;
+  const attemptsUsed = Math.max(assessment.attemptsUsed ?? 0, latestSubmission?.attemptNumber ?? 0);
 
-  const available =
-    assessment.availability === "available";
+  const maxAttempts = assessment.settings?.maxAttempts ?? 1;
 
-  const canSubmit =
-    available && attemptsUsed < maxAttempts;
+  const attemptsRemaining = Math.max(0, maxAttempts - attemptsUsed);
+
+  const available = assessment.availability === "available";
+
+  const canSubmit = available && assessment.canStart === true && attemptsRemaining > 0;
+
+  /* SUBMIT HOMEWORK */
 
   const handleSubmit = async (photos) => {
-    const result = await submitPhotoHomework(
-      assessmentId,
-      photos,
-    );
+    if (submittingRef.current) {
+      throw new Error("Homework submission is already in progress.");
+    }
 
-    setSubmissions((previous) => [
-      result.submission,
-      ...previous,
-    ]);
+    if (!canSubmit) {
+      throw new Error("No homework attempt is available.");
+    }
 
-    setShowUpload(false);
+    submittingRef.current = true;
+
+    try {
+      const result = await submitPhotoHomework(assessmentId, photos);
+
+      setSubmissions((previous) => [result.submission, ...previous]);
+
+      setShowUpload(false);
+    } finally {
+      submittingRef.current = false;
+    }
+
+    onSubmitted?.();
   };
+
+  /* LOADING */
 
   if (loading) {
     return (
       <div
         role="status"
-        className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-orange-50 p-10"
+        className="flex items-center justify-center gap-2 py-8 text-sm text-slate-500"
       >
-        <LoaderCircle
-          size={32}
-          className="animate-spin text-orange-600"
-        />
-
-        <p className="text-sm font-medium text-orange-700">
-          Loading homework...
-        </p>
+        <LoaderCircle size={21} className="animate-spin text-orange-600" />
+        Loading homework...
       </div>
     );
   }
+
+  /* ERROR */
 
   if (error) {
     return (
-      <div
-        role="alert"
-        className="space-y-4 rounded-2xl border border-red-200 bg-red-50 p-5"
-      >
+      <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4">
         <div className="flex items-start gap-3 text-red-700">
-          <AlertCircle
-            size={24}
-            className="shrink-0"
-          />
+          <AlertCircle size={21} className="shrink-0" />
 
-          <div>
-            <h3 className="font-bold">
-              Unable to load homework
-            </h3>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-bold">Unable to load homework</h3>
 
-            <p className="mt-1 text-sm">
-              {error}
-            </p>
+            <p className="mt-1 text-xs leading-5">{error}</p>
+
+            <button
+              type="button"
+              onClick={() => setRetry((value) => value + 1)}
+              className="mt-3 inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-red-700"
+            >
+              <RefreshCw size={15} />
+              Try Again
+            </button>
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={() =>
-            setRetry((value) => value + 1)
-          }
-          className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-semibold text-red-700"
-        >
-          <RefreshCw size={17} />
-          Try Again
-        </button>
       </div>
     );
   }
 
-  if (
-    latestSubmission &&
-    (!showUpload || !canSubmit)
-  ) {
+  /* PREVIOUS SUBMISSION */
+
+  if (latestSubmission && (!showUpload || !canSubmit)) {
     return (
       <HomeworkSuccess
         submission={latestSubmission}
@@ -170,75 +161,68 @@ export default function HomeworkSubmission({
     );
   }
 
+  /* SUBMISSION UNAVAILABLE */
+
   if (!canSubmit) {
     return (
-      <div className="flex flex-col items-center rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
-        <div className="flex size-16 items-center justify-center rounded-2xl bg-amber-100 text-amber-600">
-          <CalendarDays size={30} />
+      <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <CalendarDays size={23} className="mt-0.5 shrink-0 text-amber-600" />
+
+        <div>
+          <h3 className="text-sm font-bold text-amber-900">Submission Unavailable</h3>
+
+          <p className="mt-1 text-sm leading-5 text-amber-700">
+            {assessment.availability === "upcoming"
+              ? "Homework has not opened yet."
+              : !available
+                ? "The submission period has ended."
+                : attemptsRemaining === 0
+                  ? "You have used all your homework attempts."
+                  : "No new attempt is currently available."}
+          </p>
         </div>
-
-        <h3 className="mt-4 text-lg font-bold text-amber-900">
-          Submission Unavailable
-        </h3>
-
-        <p className="mt-2 text-sm leading-relaxed text-amber-800">
-          {available
-            ? "You have used all your homework attempts."
-            : assessment.availability === "upcoming"
-              ? "Homework has not opened yet. Please come back later."
-              : "Homework is no longer available for submission."}
-        </p>
       </div>
     );
   }
 
+  /* COMPACT UPLOAD SECTION */
+
   return (
-    <div className="space-y-5">
-
-      {/* HOMEWORK HEADER */}
-
-      <div className="rounded-2xl border border-orange-100 bg-linear-to-br from-orange-50 to-amber-50 p-5 sm:p-6">
-        <div className="flex items-start gap-4">
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-orange-100 text-orange-600 sm:size-16">
-            <BookOpen size={30} />
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-extrabold text-orange-950 sm:text-2xl">
-              Upload Homework
-            </h2>
-
-            <p className="mt-1 text-sm leading-relaxed text-orange-700">
-              Complete your work and upload photos
-              of your notebook.
-            </p>
-
-            <div className="mt-3 inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-bold text-orange-700">
-              <Layers size={16} />
-
-              Attempt {attemptsUsed + 1} of{" "}
-              {maxAttempts}
-            </div>
-          </div>
-        </div>
-      </div>
-
+    <div className="min-w-0 space-y-3">
       {latestSubmission && showUpload && (
         <button
           type="button"
           onClick={() => setShowUpload(false)}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-orange-700 hover:text-orange-900"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-orange-700 hover:text-orange-900"
         >
-          <ArrowLeft size={18} />
-
-          Back to Previous Submission
+          <ArrowLeft size={16} />
+          Previous Submission
         </button>
       )}
 
-      <HomeworkPhotoUpload
-        assessment={assessment}
-        onSubmit={handleSubmit}
-      />
+      {/* SMALL HEADER */}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-600">
+            <Camera size={21} />
+          </div>
+
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-slate-900">Upload Homework</h2>
+
+            <p className="mt-0.5 text-xs text-slate-500">Add clear photos of your notebook.</p>
+          </div>
+        </div>
+
+        <span className="rounded-lg bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700">
+          Attempt {attemptsUsed + 1}/{maxAttempts}
+        </span>
+      </div>
+
+      {/* PHOTO UPLOAD */}
+
+      <HomeworkPhotoUpload assessment={assessment} onSubmit={handleSubmit} />
     </div>
   );
 }

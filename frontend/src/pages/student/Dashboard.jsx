@@ -3,6 +3,7 @@ import {
   BookOpen,
   ClipboardList,
   FileText,
+  CheckCircle2,
   GraduationCap,
   Trophy,
   CalendarDays,
@@ -15,7 +16,12 @@ import {
 } from "lucide-react";
 
 import { Link } from "react-router-dom";
-
+import {
+  isPendingTask,
+  isCompletedTask,
+  getAssessmentAction,
+  getResultStatusLabel,
+} from "../../utils/studentAssessmentStatus";
 import { useAuth } from "../../hooks/useAuth";
 import useStudentAssessments from "../../hooks/useStudentAssessments";
 
@@ -122,7 +128,9 @@ function ActivityCard({ activity, count }) {
         </h2>
 
         <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-          {count === 0 ? "No open tasks" : `${count} open ${count === 1 ? "task" : "tasks"}`}
+          {count === 0
+            ? "No pending tasks"
+            : `${count} pending ${count === 1 ? "task" : "tasks"}`}{" "}
         </p>
       </div>
 
@@ -209,10 +217,58 @@ function TaskCard({ assessment, upcoming = false }) {
               : "bg-indigo-600 text-white hover:bg-indigo-700"
           }`}
       >
-        {upcoming ? "View Details" : "Open Task"}
+        {getAssessmentAction(assessment)}
 
         <ChevronRight size={17} />
       </Link>
+    </article>
+  );
+}
+
+function CompletedTaskCard({ assessment }) {
+  return (
+    <article className="flex flex-col gap-4 rounded-2xl border border-green-200 bg-white p-4 sm:flex-row sm:items-center sm:p-5">
+      <div className="flex min-w-0 flex-1 items-start gap-4">
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-green-100 text-green-600">
+          <CheckCircle2 size={26} />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold text-green-700">Completed</p>
+
+          <h3 className="mt-1 break-words font-bold text-slate-900">{assessment.title}</h3>
+
+          <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500">
+            <span>
+              {assessment.attemptsUsed}/{assessment.settings?.maxAttempts ?? 1} attempts used
+            </span>
+
+            <span className="font-semibold text-green-700">{getResultStatusLabel(assessment)}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {assessment.canStart && (
+          <Link
+            to={`/student/assessments/${assessment.id}`}
+            className="flex min-h-11 items-center justify-center rounded-xl border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+          >
+            Try Again
+          </Link>
+        )}
+
+        <Link
+          to={
+            assessment.canViewResult ? "/student/results" : `/student/assessments/${assessment.id}`
+          }
+          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-green-50 px-4 py-2 text-sm font-semibold text-green-700 hover:bg-green-100"
+        >
+          {assessment.canViewResult ? "View Results" : "View Status"}
+
+          <ChevronRight size={17} />
+        </Link>
+      </div>
     </article>
   );
 }
@@ -248,9 +304,16 @@ export default function Dashboard() {
   const firstName = profile?.name?.trim().split(/\s+/)[0] || "Student";
 
   const available = assessments
-    .filter((assessment) => assessment.availability === "available")
+    .filter(isPendingTask)
     .sort((a, b) => new Date(a.endAt).getTime() - new Date(b.endAt).getTime());
 
+  const completed = assessments
+    .filter(isCompletedTask)
+    .sort((a, b) => new Date(b.endAt).getTime() - new Date(a.endAt).getTime());
+
+  const awaitingSubmission = assessments.filter(
+    (assessment) => assessment.completionStatus === "awaiting_submission",
+  );
   const upcoming = assessments
     .filter((assessment) => assessment.availability === "upcoming")
     .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
@@ -299,9 +362,11 @@ export default function Dashboard() {
                   className="rounded-xl bg-white/15
                     px-4 py-2 text-sm font-semibold"
                 >
-                  {available.length} Open Tasks
+                  {available.length} Pending Tasks
                 </span>
-
+                <span className="rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold">
+                  {completed.length} Completed
+                </span>
                 <span
                   className="rounded-xl bg-white/15
                     px-4 py-2 text-sm font-semibold"
@@ -358,6 +423,47 @@ export default function Dashboard() {
         </div>
       ) : (
         <>
+          {/* COMPLETED TASKS */}
+
+          {completed.length > 0 && (
+            <section className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Completed Tasks</h2>
+
+                  <p className="mt-1 text-sm text-slate-500">Tasks you have already submitted.</p>
+                </div>
+
+                <span className="rounded-xl bg-green-100 px-3 py-2 text-sm font-bold text-green-700">
+                  {completed.length}
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                {completed.map((assessment) => (
+                  <CompletedTaskCard key={assessment.id} assessment={assessment} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* AWAITING SUBMISSION */}
+
+          {awaitingSubmission.length > 0 && (
+            <section className="space-y-4">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">Awaiting Submission</h2>
+
+                <p className="mt-1 text-sm text-slate-500">
+                  These attempts are awaiting final submission.
+                </p>
+              </div>
+
+              {awaitingSubmission.map((assessment) => (
+                <TaskCard key={assessment.id} assessment={assessment} />
+              ))}
+            </section>
+          )}
           {/* ACTIVITIES */}
 
           <section className="space-y-4">
@@ -389,9 +495,11 @@ export default function Dashboard() {
             <section className="min-w-0 space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900">My Tasks</h2>
+                  <h2 className="text-xl font-bold text-slate-900">Pending Tasks</h2>
 
-                  <p className="mt-1 text-sm text-slate-500">Open a task to begin.</p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Start or continue your unfinished tasks.
+                  </p>
                 </div>
 
                 <button

@@ -1,5 +1,5 @@
 import Papa from "papaparse";
-
+import { readQuestionExcel } from "./questionExcel";
 const MAX_QUESTIONS = 100;
 const MAX_FILE_SIZE = 1024 * 1024;
 
@@ -84,7 +84,7 @@ const mapCSVQuestion = (row) => {
   }
 };
 
-export const parseQuestionFile = async (file) => {
+export const parseQuestionFile = async (file, { levels = [], topics = [] } = {}) => {
   if (!file) {
     throw new Error("Please select a file");
   }
@@ -93,26 +93,66 @@ export const parseQuestionFile = async (file) => {
     throw new Error("Maximum file size is 1 MB");
   }
 
-  const content = await file.text();
-
   const extension = file.name.split(".").pop().toLowerCase();
 
   let questions = [];
 
-  if (extension === "json") {
-    const parsed = JSON.parse(content);
+  /* EXCEL IMPORT */
 
-    questions = Array.isArray(parsed) ? parsed : parsed.questions;
+  if (extension === "xlsx") {
+    const result = await readQuestionExcel(file, {
+      levels,
+      topics,
+    });
+
+    if (result.errors.length > 0) {
+      const details = result.errors
+        .slice(0, 5)
+        .map((error) => `Row ${error.row}: ${error.message}`)
+        .join("\n");
+
+      const remaining = result.errors.length - 5;
+
+      throw new Error(
+        `${result.errors.length} invalid Excel row(s).\n${details}${
+          remaining > 0 ? `\nAnd ${remaining} more errors.` : ""
+        }`,
+      );
+    }
+
+    questions = result.questions;
+  } else if (extension === "json") {
+
+  /* JSON IMPORT */
+    let parsed;
+
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch {
+      throw new Error("Invalid JSON file");
+    }
+
+    questions = Array.isArray(parsed) ? parsed : parsed?.questions;
 
     if (!Array.isArray(questions)) {
       throw new Error("JSON must contain an array of questions");
     }
 
-    questions = questions.map((item) => ({
-      ...item,
-      active: item.active ?? false,
-    }));
+    questions = questions.map((item, index) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        throw new Error(`Question ${index + 1}: Invalid question object`);
+      }
+
+      return {
+        ...item,
+        active: item.active ?? false,
+      };
+    });
   } else if (extension === "csv") {
+
+  /* CSV IMPORT */
+    const content = await file.text();
+
     const parsed = Papa.parse(content, {
       header: true,
       skipEmptyLines: "greedy",
@@ -131,8 +171,12 @@ export const parseQuestionFile = async (file) => {
       }
     });
   } else {
-    throw new Error("Only JSON and CSV files are supported");
+
+  /* UNSUPPORTED FILE */
+    throw new Error("Only Excel (.xlsx), JSON and CSV files are supported");
   }
+
+  /* VALIDATE IMPORT LIMIT */
 
   if (questions.length === 0 || questions.length > MAX_QUESTIONS) {
     throw new Error("Import between 1 and 100 questions at a time");

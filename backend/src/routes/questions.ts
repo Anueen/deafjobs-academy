@@ -13,10 +13,24 @@ import {
   updateDocument,
   FirestoreError,
 } from "../services/firestoreAdmin";
-import { prepareQuestionDocuments } from "../services/questionService";
-
+import {
+  prepareQuestionDocuments,
+  exportQuestionDocuments,
+  QuestionExportError,
+} from "../services/questionService";
+import {
+  validateDuplicateQuestions,
+  createQuestionFingerprint,
+} from "../services/questionDuplicateService";
 const questions = new Hono<Env>();
-
+const questionExportSchema = z
+  .object({
+    questionIds: z
+      .array(z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/))
+      .min(1)
+      .max(100),
+  })
+  .strict();
 // TEACHER ACCESS ONLY
 questions.use("*", authMiddleware, requireRole("teacher"));
 
@@ -511,25 +525,61 @@ questions.post(
         );
       }
 
+      // CHECK DUPLICATE QUESTIONS
+      const duplicateErrors = await validateDuplicateQuestions(c.env, validatedQuestions);
+
+      if (duplicateErrors.length > 0) {
+        return c.json(
+          {
+            success: false,
+
+            code: "DUPLICATE_QUESTIONS",
+
+            message: `${duplicateErrors.length} duplicate question(s) detected. No questions were imported.`,
+
+            errors: duplicateErrors,
+          },
+          409,
+        );
+      }
+
       // PREPARE DOCUMENTS
-      const operations = validatedQuestions.flatMap((item) => {
-        const id = crypto.randomUUID();
 
-        const { question, answer } = prepareQuestionDocuments(item, id, c.get("uid"));
+      const operationGroups = await Promise.all(
+        validatedQuestions.map(async (item) => {
+          const id = crypto.randomUUID();
 
-        return [
-          {
-            collection: "questions",
-            id,
-            data: question,
-          },
-          {
-            collection: "questionAnswers",
-            id,
-            data: answer,
-          },
-        ];
-      });
+          const { question, answer } = prepareQuestionDocuments(item, id, c.get("uid"));
+
+          const fingerprint = await createQuestionFingerprint(question);
+
+          return [
+            {
+              collection: "questions",
+              id,
+              data: question,
+            },
+            {
+              collection: "questionAnswers",
+              id,
+              data: answer,
+            },
+            {
+              collection: "questionImportFingerprints",
+              id: fingerprint,
+
+              data: {
+                questionId: id,
+                levelId: item.levelId,
+                topicId: item.topicId,
+                createdAt: new Date(),
+              },
+            },
+          ];
+        }),
+      );
+
+      const operations = operationGroups.flat();
 
       // SAVE ALL DOCUMENTS ATOMICALLY
       await createDocumentsAtomic(c.env, operations);
@@ -544,7 +594,19 @@ questions.post(
       );
     } catch (error) {
       console.error("Bulk import error:", error);
+      if (error instanceof FirestoreError && [409, 412].includes(error.status)) {
+        return c.json(
+          {
+            success: false,
 
+            code: "IMPORT_CONFLICT",
+
+            message:
+              "An import conflict occurred. Refresh the Question Bank and check for existing questions before retrying.",
+          },
+          409,
+        );
+      }
       if (error instanceof FirestoreError && error.status === 404) {
         return c.json(
           {

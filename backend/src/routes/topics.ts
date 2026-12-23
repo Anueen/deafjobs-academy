@@ -4,17 +4,31 @@ import { z } from "zod";
 import type { Env } from "../types/env";
 import { authMiddleware } from "../middleware/auth";
 import { requireRole } from "../middleware/role";
+import {
+  importTopicsSchema,
+  previewTopicImport,
+  executeTopicImport,
+} from "../services/topicImportService";
 
-import { createDocument, getDocument, updateDocument } from "../services/firestoreAdmin";
+import {
+  createDocument,
+  getDocument,
+  updateDocument,
+  queryDocuments,
+  commitAtomicWrites,
+  FirestoreError,
+} from "../services/firestoreAdmin";
 import { levelOneTopics } from "../constants/syllabus";
-import { FirestoreError } from "../services/firestoreAdmin";
 const topics = new Hono<Env>();
 
 topics.use("*", authMiddleware, requireRole("teacher"));
 
 const topicSchema = z
   .object({
-    levelId: z.enum(["level-1", "level-2", "level-3"]),
+    levelId: z
+      .string()
+      .trim()
+      .regex(/^[a-zA-Z0-9_-]{1,100}$/),
     title: z.string().trim().min(2).max(150),
     order: z.number().int().min(1).max(100),
     active: z.boolean().default(true),
@@ -204,4 +218,92 @@ topics.post("/seed/level-1", async (c) => {
     );
   }
 });
+
+/* PREVIEW BULK IMPORT */
+
+topics.post("/import/preview", async (c) => {
+  try {
+    const body = await c.req.json().catch(() => null);
+
+    const parsed = importTopicsSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return c.json(
+        {
+          success: false,
+          message: "Invalid import data.",
+          errors: parsed.error.flatten(),
+        },
+        400,
+      );
+    }
+
+    const result = await previewTopicImport(c.env, parsed.data.topics);
+
+    return c.json({
+      success: true,
+      ...result,
+    });
+  } catch (error) {
+    console.error("Preview topic import:", error);
+
+    return c.json(
+      {
+        success: false,
+        message: "Unable to preview syllabus import.",
+      },
+      500,
+    );
+  }
+});
+
+/* EXECUTE BULK IMPORT */
+
+topics.post("/import", async (c) => {
+  try {
+    const body = await c.req.json().catch(() => null);
+
+    const parsed = importTopicsSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return c.json(
+        {
+          success: false,
+          message: "Invalid import data.",
+          errors: parsed.error.flatten(),
+        },
+        400,
+      );
+    }
+
+    const result = await executeTopicImport(c.env, parsed.data.topics);
+
+    if (!result.success) {
+      return c.json(result, 400);
+    }
+
+    return c.json(result);
+  } catch (error) {
+    console.error("Execute topic import:", error);
+
+    if (error instanceof FirestoreError && [409, 412].includes(error.status)) {
+      return c.json(
+        {
+          success: false,
+          message: "Topics changed during import. Preview the file again.",
+        },
+        409,
+      );
+    }
+
+    return c.json(
+      {
+        success: false,
+        message: "Syllabus import failed.",
+      },
+      500,
+    );
+  }
+});
+
 export default topics;

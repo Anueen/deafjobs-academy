@@ -14,25 +14,30 @@ const colors = [
   "border-lime-500 bg-lime-50",
 ];
 
-const MatchingPreview = ({
-  question,
-  response,
-  onChange,
-  disabled,
-}) => {
-  const [selectedLeft, setSelectedLeft] =
-    useState(null);
+const MatchingPreview = ({ question, response, onChange, disabled }) => {
+  const [selectedLeft, setSelectedLeft] = useState(null);
 
-  const pairs = response || {};
+  const pairs =
+    response && typeof response === "object" && !Array.isArray(response) ? response : {};
 
+  if (
+    !Array.isArray(question?.leftOptions) ||
+    !Array.isArray(question?.rightOptions) ||
+    question.leftOptions.length === 0 ||
+    question.rightOptions.length === 0
+  ) {
+    return (
+      <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
+        This matching question is missing its options. Please contact your teacher.
+      </p>
+    );
+  }
   const selectRight = (rightId) => {
     if (!selectedLeft) return;
 
     const updated = Object.fromEntries(
       Object.entries(pairs).filter(
-        ([leftId, value]) =>
-          leftId !== selectedLeft &&
-          value !== rightId,
+        ([leftId, value]) => leftId !== selectedLeft && value !== rightId,
       ),
     );
 
@@ -45,16 +50,13 @@ const MatchingPreview = ({
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-500">
-        Select a word in Column A, then its match
-        in Column B.
+        Select a word in Column A, then its match in Column B.
       </p>
 
       <div className="grid grid-cols-2 gap-4">
         {/* COLUMN A */}
         <div className="min-w-0 space-y-3">
-          <h4 className="text-center text-sm font-semibold">
-            Column A
-          </h4>
+          <h4 className="text-center text-sm font-semibold">Column A</h4>
 
           {question.leftOptions.map((option, index) => (
             <button
@@ -62,9 +64,7 @@ const MatchingPreview = ({
               type="button"
               disabled={disabled}
               aria-pressed={selectedLeft === option.id}
-              onClick={() =>
-                setSelectedLeft(option.id)
-              }
+              onClick={() => setSelectedLeft(option.id)}
               className={`flex min-h-16 w-full items-center justify-between gap-2 rounded-xl border-2 p-3 text-left text-sm font-medium ${
                 selectedLeft === option.id
                   ? "border-indigo-600 bg-indigo-100"
@@ -73,60 +73,35 @@ const MatchingPreview = ({
                     : "border-slate-200 bg-white"
               }`}
             >
-              <span className="min-w-0 break-words">
-                {option.text}
-              </span>
+              <span className="min-w-0 break-words">{option.text}</span>
 
-              {pairs[option.id] && (
-                <Link2
-                  size={17}
-                  className="shrink-0"
-                />
-              )}
+              {pairs[option.id] && <Link2 size={17} className="shrink-0" />}
             </button>
           ))}
         </div>
 
         {/* COLUMN B */}
         <div className="min-w-0 space-y-3">
-          <h4 className="text-center text-sm font-semibold">
-            Column B
-          </h4>
+          <h4 className="text-center text-sm font-semibold">Column B</h4>
 
           {question.rightOptions.map((option) => {
-            const matchedLeft = Object.keys(pairs).find(
-              (id) => pairs[id] === option.id,
-            );
+            const matchedLeft = Object.keys(pairs).find((id) => pairs[id] === option.id);
 
-            const index =
-              question.leftOptions.findIndex(
-                (item) => item.id === matchedLeft,
-              );
+            const index = question.leftOptions.findIndex((item) => item.id === matchedLeft);
 
             return (
               <button
                 key={option.id}
                 type="button"
                 disabled={disabled || !selectedLeft}
-                onClick={() =>
-                  selectRight(option.id)
-                }
+                onClick={() => selectRight(option.id)}
                 className={`flex min-h-16 w-full items-center justify-between gap-2 rounded-xl border-2 p-3 text-left text-sm font-medium ${
-                  index >= 0
-                    ? colors[index % colors.length]
-                    : "border-slate-200 bg-white"
+                  index >= 0 ? colors[index % colors.length] : "border-slate-200 bg-white"
                 }`}
               >
-                <span className="min-w-0 break-words">
-                  {option.text}
-                </span>
+                <span className="min-w-0 break-words">{option.text}</span>
 
-                {index >= 0 && (
-                  <Link2
-                    size={17}
-                    className="shrink-0"
-                  />
-                )}
+                {index >= 0 && <Link2 size={17} className="shrink-0" />}
               </button>
             );
           })}
@@ -134,8 +109,7 @@ const MatchingPreview = ({
       </div>
 
       <p className="text-center text-sm text-slate-500">
-        Matched: {Object.keys(pairs).length}/
-        {question.leftOptions.length}
+        Matched: {Object.keys(pairs).length}/{question.leftOptions.length}
       </p>
     </div>
   );
