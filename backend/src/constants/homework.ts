@@ -1,0 +1,12 @@
+export const HOMEWORK_LIMITS = {
+  MAX_PHOTOS: 5,
+  MIN_PHOTOS: 1,
+
+  MAX_PHOTO_SIZE: 500 * 1024,
+  MAX_TOTAL_SIZE: 5 * 500 * 1024,
+  MAX_REQUEST_SIZE: 3 * 1024 * 1024,
+
+  RETENTION_DAYS: 90,
+
+  CONTENT_TYPE: "image/jpeg",
+} as const;

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
-import { GraduationCap, Menu, X, LogOut } from "lucide-react";
+import { Menu, X, LogOut } from "lucide-react";
 
 import { useAuth } from "../hooks/useAuth";
 import { adminNavigation } from "../constants/adminNavigation";
@@ -32,10 +32,9 @@ const AdminLayout = () => {
       >
         {/* Logo */}
         <div className="flex items-center gap-3 border-b border-white/10 p-5">
-          <div className="rounded-xl bg-indigo-600 p-2">
-            <GraduationCap size={28} />
+          <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white p-1.5">
+            <img src="/logo.webp" alt="DeafJobs Academy" className="size-full object-contain" />
           </div>
-
           <div>
             <h1 className="font-bold">DeafJobs Academy</h1>
             <p className="text-xs text-slate-400">Teacher Portal</p>
@@ -104,8 +103,22 @@ const AdminLayout = () => {
             >
               <Menu size={24} />
             </button>
+            <div className="flex min-w-0 items-center gap-2">
+              <img
+                src="/logo.webp"
+                alt="DeafJobs Academy"
+                className="size-10 shrink-0 object-contain lg:hidden"
+              />
 
-            <h2 className="font-semibold text-slate-800">Teacher Portal</h2>
+              <div className="min-w-0">
+                <h2 className="truncate text-sm font-bold text-slate-900 lg:text-base">
+                  <span className="lg:hidden">DeafJobs Academy</span>
+                  <span className="hidden lg:inline">Teacher Portal</span>
+                </h2>
+
+                <p className="text-xs text-slate-500 lg:hidden">Teacher Portal</p>
+              </div>
+            </div>{" "}
           </div>
 
           {/* Teacher Profile */}

@@ -283,3 +283,253 @@ export const updateDocumentsAtomic = async (
 
   return response.json();
 };
+
+export const deleteDocumentIfUnchanged = async (
+  env: Env["Bindings"],
+  collection: string,
+  id: string,
+  updateTime: string,
+) => {
+  const accessToken = await getGoogleAccessToken(env);
+
+  const url = new URL(
+    `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${collection}/${id}`,
+  );
+
+  url.searchParams.set("currentDocument.updateTime", updateTime);
+
+  const response = await fetch(url.toString(), {
+    method: "DELETE",
+
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    throw new FirestoreError(response.status);
+  }
+};
+
+export async function queryDocuments<T>(
+  env: Env["Bindings"],
+  structuredQuery: Record<string, unknown>,
+): Promise<T[]> {
+  const accessToken = await getGoogleAccessToken(env);
+
+  const url =
+    `https://firestore.googleapis.com/v1/projects/` +
+    `${env.FIREBASE_PROJECT_ID}/databases/` +
+    `(default)/documents:runQuery`;
+
+  const response = await fetch(url, {
+    method: "POST",
+
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+
+    body: JSON.stringify({
+      structuredQuery,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new FirestoreError(response.status);
+  }
+
+  const rows = (await response.json()) as {
+    document?: T;
+  }[];
+
+  return rows.flatMap((row) => (row.document ? [row.document] : []));
+}
+
+export async function commitAssessmentPublication(
+  env: Env["Bindings"],
+
+  assessmentId: string,
+
+  assessmentUpdateTime: string,
+
+  assessmentData: FirestoreFields,
+
+  operations: {
+    collection: string;
+    id: string;
+    data: FirestoreFields;
+  }[],
+) {
+  const accessToken = await getGoogleAccessToken(env);
+
+  const database = `projects/${env.FIREBASE_PROJECT_ID}` + `/databases/(default)`;
+
+  const writes = [
+    ...operations.map((operation) => ({
+      update: {
+        name: `${database}/documents/` + `${operation.collection}/${operation.id}`,
+
+        fields: encodeFields(operation.data),
+      },
+
+      currentDocument: {
+        exists: false,
+      },
+    })),
+
+    {
+      update: {
+        name: `${database}/documents/assessments/` + assessmentId,
+
+        fields: encodeFields(assessmentData),
+      },
+
+      updateMask: {
+        fieldPaths: Object.keys(assessmentData),
+      },
+
+      currentDocument: {
+        updateTime: assessmentUpdateTime,
+      },
+    },
+  ];
+
+  if (writes.length > 400) {
+    throw new Error("Publication exceeds the atomic write limit.");
+  }
+
+  const body = JSON.stringify({ writes });
+
+  if (new TextEncoder().encode(body).byteLength > 8 * 1024 * 1024) {
+    throw new Error("Publication exceeds the configured request size.");
+  }
+
+  const response = await fetch(`https://firestore.googleapis.com/v1/${database}/documents:commit`, {
+    method: "POST",
+
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+
+    body,
+  });
+
+  if (!response.ok) {
+    throw new FirestoreError(response.status);
+  }
+
+  return response.json();
+}
+export async function batchGetDocuments<T>(
+  env: Env["Bindings"],
+  collection: string,
+  ids: string[],
+): Promise<T[]> {
+  const uniqueIds = [...new Set(ids)];
+
+  if (uniqueIds.length === 0) {
+    return [];
+  }
+
+  const accessToken = await getGoogleAccessToken(env);
+
+  const database = `projects/${env.FIREBASE_PROJECT_ID}` + `/databases/(default)`;
+
+  const results: T[] = [];
+
+  const batchSize = 100;
+
+  for (let index = 0; index < uniqueIds.length; index += batchSize) {
+    const group = uniqueIds.slice(index, index + batchSize);
+
+    const response = await fetch(
+      `https://firestore.googleapis.com/v1/${database}/documents:batchGet`,
+      {
+        method: "POST",
+
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+
+        body: JSON.stringify({
+          documents: group.map((id) => `${database}/documents/${collection}/${id}`),
+        }),
+      },
+    );
+
+    if (!response.ok) {
+      throw new FirestoreError(response.status);
+    }
+
+    const rows = (await response.json()) as {
+      found?: T;
+      missing?: string;
+    }[];
+
+    for (const row of rows) {
+      if (row.found) {
+        results.push(row.found);
+      }
+    }
+  }
+
+  return results;
+}
+export async function commitAtomicWrites(
+  env: Env["Bindings"],
+  operations: {
+    collection: string;
+    id: string;
+    data: FirestoreFields;
+    updateTime?: string;
+    exists?: boolean;
+  }[],
+): Promise<void> {
+  if (operations.length === 0 || operations.length > 400) {
+    throw new Error("Invalid atomic write count.");
+  }
+
+  const accessToken = await getGoogleAccessToken(env);
+
+  const database = `projects/${env.FIREBASE_PROJECT_ID}` + `/databases/(default)`;
+
+  const writes = operations.map((operation) => ({
+    update: {
+      name: `${database}/documents/` + `${operation.collection}/${operation.id}`,
+
+      fields: encodeFields(operation.data),
+    },
+
+    currentDocument: operation.updateTime
+      ? {
+          updateTime: operation.updateTime,
+        }
+      : {
+          exists: operation.exists ?? false,
+        },
+  }));
+
+  const body = JSON.stringify({ writes });
+
+  if (new TextEncoder().encode(body).byteLength > 8 * 1024 * 1024) {
+    throw new Error("Atomic write size exceeds limit.");
+  }
+
+  const response = await fetch(`https://firestore.googleapis.com/v1/${database}/documents:commit`, {
+    method: "POST",
+
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+
+    body,
+  });
+
+  if (!response.ok) {
+    throw new FirestoreError(response.status);
+  }
+}

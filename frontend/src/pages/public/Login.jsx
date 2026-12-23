@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import {
-  GraduationCap,
   Mail,
   LockKeyhole,
   Eye,
@@ -54,12 +53,13 @@ const Login = () => {
         <div className="absolute -bottom-32 -left-24 h-96 w-96 rounded-full bg-white/10" />
 
         <div className="relative">
-          <GraduationCap size={64} />
-
+          <div className="inline-flex rounded-3xl bg-white p-4 shadow-lg">
+            <img src="/logo.webp" alt="DeafJobs Academy" className="size-24 object-contain" />
+          </div>
           <h1 className="mt-8 text-5xl font-bold leading-tight">
             Learn. Practice.
             <br />
-            Succeed.
+            Achieve.
           </h1>
 
           <p className="mt-5 max-w-md text-lg text-indigo-100">
@@ -82,9 +82,11 @@ const Login = () => {
         <div className="w-full max-w-md">
           {/* Branding */}
           <div className="mb-10 flex items-center gap-3">
-            <div className="rounded-xl bg-indigo-600 p-3 text-white">
-              <GraduationCap size={30} />
-            </div>
+            <img
+              src="/logo.webp"
+              alt="DeafJobs Academy"
+              className="size-16 shrink-0 object-contain"
+            />
 
             <div>
               <h2 className="text-xl font-bold text-slate-900">DeafJobs Academy</h2>

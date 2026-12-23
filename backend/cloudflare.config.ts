@@ -3,15 +3,21 @@ import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 export default defineConfig({
   worker: {
-    name: "backend",
+    name: "deafjobs-academy-api",
     compatibilityDate: "2026-12-10",
     entrypoint,
+
     env: {
       FIREBASE_PROJECT_ID: bindings.text("deafjobs-academy"),
-      FRONTEND_URL: bindings.text("http://localhost:5174"),
+
+      FRONTEND_URL: bindings.text("https://deafjobs-academy.web.app"),
 
       FIREBASE_CLIENT_EMAIL: bindings.secret(),
       FIREBASE_PRIVATE_KEY: bindings.secret(),
+
+      HOMEWORK_BUCKET: bindings.r2({
+        name: "deafjobs-academy-homework",
+      }),
     },
   },
 });

@@ -16,6 +16,8 @@ export type Env = {
     FRONTEND_URL: string;
     FIREBASE_CLIENT_EMAIL: string;
     FIREBASE_PRIVATE_KEY: string;
+    HOMEWORK_BUCKET: R2Bucket;
+
   };
   Variables: {
     uid: string;

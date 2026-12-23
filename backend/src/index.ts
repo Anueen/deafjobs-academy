@@ -4,18 +4,21 @@ import { cors } from "hono/cors";
 import type { Env } from "./types/env";
 import { authMiddleware } from "./middleware/auth";
 import { requireRole } from "./middleware/role";
-import {
-  createDocument,
-  getDocument,
-  updateDocument,
-  deleteDocument,
-} from "./services/firestoreAdmin";
 import topics from "./routes/topics";
 import { getGoogleAccessToken } from "./services/googleAuth.ts";
 import students from "./routes/students";
 import questions from "./routes/questions";
+import assessments from "./routes/assessments";
 import batches from "./routes/batches";
+import studentAttempts from "./routes/studentAttempts";
+import studentAssessments from "./routes/studentAssessments";
 import enrollments from "./routes/enrollments";
+import { checkHomeworkStorage } from "./services/homeworkStorage";
+import submissions from "./routes/submissions.ts";
+import studentHomework from "./routes/studentHomework";
+import homeworkPhotos from "./routes/homeworkPhotos";
+import studentResults from "./routes/studentResults";
+import results from "./routes/results";
 const app = new Hono<Env>();
 
 app.use(
@@ -83,4 +86,31 @@ app.route("/api/admin/topics", topics);
 app.route("/api/admin/batches", batches);
 app.route("/api/admin/enrollments", enrollments);
 app.route("/api/admin/questions", questions);
+app.route("/api/admin/assessments", assessments);
+app.route("/api/student/assessments", studentAssessments);
+app.route("/api/student/attempts", studentAttempts);
+app.get("/api/admin/storage-check", authMiddleware, requireRole("teacher"), async (c) => {
+  try {
+    const result = await checkHomeworkStorage(c.env);
+
+    return c.json({
+      success: true,
+      message: "Homework storage connected.",
+      ...result,
+    });
+  } catch {
+    return c.json(
+      {
+        success: false,
+        message: "Unable to connect to homework storage.",
+      },
+      500,
+    );
+  }
+});
+app.route("/api/student/homework", studentHomework);
+app.route("/api/homework/photos", homeworkPhotos);
+app.route("/api/admin/submissions", submissions);
+app.route("/api/student/results", studentResults);
+app.route("/api/admin/results", results);
 export default app;
